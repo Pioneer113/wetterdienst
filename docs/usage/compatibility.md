@@ -78,13 +78,17 @@ is not marked; it is not held by a test.
 
 ### Which release a break takes
 
-From 1.0.0 a break of a frozen surface takes a **major** release, announced as **Breaking**, with three exceptions that
+From 1.0.0 a break of a frozen surface takes a **major** release, announced as **Breaking**, with four exceptions that
 are made in a minor release, each with a **Breaking** entry:
 
 - **A correction of data** (above).
 - **An upstream source that has ended**: a provider, a network or a parameter whose source no longer exists, so that
-  nothing is left to serve, is removed in a minor release. It is the one exception to "a removal is only in a major
+  nothing is left to serve, is removed in a minor release. It is an exception to "a removal is only in a major
   release" (see [Deprecation](#deprecation)).
+- **Following a restructure of an upstream source**: when a provider splits a dataset, moves a parameter into another
+  dataset, asks for a new credential (as KNMI does) or replaces an endpoint (as NOAA did with its `access/`
+  directory), the change that follows it is made in a minor release, announced as **Breaking**, and the entry says
+  what restructured and what to use instead.
 - **Raising the floor of Python**, announced one minor release before (see
   [Dependencies and platforms](#dependencies-and-platforms)).
 
@@ -104,8 +108,16 @@ These may change in a minor or a patch release, with a changelog entry where a c
   asked for, how it is drawn is not;
 - which parameters a provider offers in a dataset: a provider can gain one, and one whose upstream source has ended is
   removed in a minor release, announced as **Breaking** (see [Which release a break takes](#which-release-a-break-takes));
-  any other removal is a break;
-- the values: a reading is what the provider published; a provider that revises its data revises the answer;
+  a dataset split, a parameter moved into another dataset, a new credential or a replaced endpoint that follows a
+  restructure of the upstream source is likewise made in a minor release, announced as **Breaking**; any other removal
+  is a break;
+- the values: a reading is not always what the provider published: a hard plausibility check nulls a value outside
+  its range (the ranges are in `wetterdienst.model.plausibility_ranges`), and `drop_nulls` removes the row whole. A
+  provider that revises its data revises the answer. Widening a range is a fix; narrowing one follows the rule for a
+  correction of data, announced as **Breaking** in a minor release (see
+  [Which release a break takes](#which-release-a-break-takes));
+- the station ids: they belong to the provider, and a provider may change them (a station renumbered, merged or
+  retired), so an id is not promised to keep naming the same station from one release to the next;
 - whether a `values` or `statistics` request that runs out of time is a 504 or an [answer in
   part](restapi.md#an-answer-in-part) (a 200 with the stations read and a `timeout-partial` warning): it depends on the
   timing of the stations, and a client must read `metadata.warnings` before it takes an answer for the whole one (the
@@ -447,7 +459,9 @@ of `tests/ui/test_response_metadata.py`.
 
 The names of the `Settings` and `Options` fields are frozen, and so are the `WD_*` and `WD_TS_*` variables they read.
 Adding a setting is an addition. The optional extras (`[export]`, `[mcp]`, ...) keep their names; what each installs is not promised
-beyond what its feature needs. The environment variables, defaults and bounds are in [Settings](settings.md).
+beyond what its feature needs. `fsspec_client_kwargs` and `WD_FSSPEC_CLIENT_KWARGS` are an escape hatch: their keys are
+handed to the HTTP client (aiohttp today) and are not promised, so changing that client is not a breaking change. The
+environment variables, defaults and bounds are in [Settings](settings.md).
 
 ## The web app and the image
 
@@ -489,9 +503,12 @@ stripes left the backend (in 0.195.0, GH-4258: the web app draws them itself) th
 whole `stripes` group of the command line, the `/stripes/...` routes of the REST API and the `stripes_...` tools of
 MCP: a command, route or tool of that name that does something else would get another name, as an addition.
 
-Removal is a **Breaking** change, and so a major version from 1.0, with one exception: a provider, a network or a
-parameter whose upstream source has ended is removed in a minor release, announced as **Breaking** (see
-[Which release a break takes](#which-release-a-break-takes)). Not yet held by a test: the two minor releases (the code
+Removal is a **Breaking** change, and so a major version from 1.0, with two exceptions: a provider, a network or a
+parameter whose upstream source has ended is removed in a minor release, announced as **Breaking**, and a change that
+follows a restructure of an upstream source (a split dataset, a parameter moved into another dataset, a new
+credential, a replaced endpoint) is made in a minor release, announced as **Breaking** with the entry saying what
+restructured and what to use instead (see [Which release a break takes](#which-release-a-break-takes)).
+Not yet held by a test: the two minor releases (the code
 has the mechanism for REST, `ui/deprecation.py`, and a test of it, but nothing checks the length of a period or that a
 removal had a deprecation), that every `DeprecationWarning` names a removal version, and that a removal after 1.0 is
 in a major release. The mechanism states the rule and does not enforce it.
